@@ -1,0 +1,74 @@
+HOW TO RUN - Java version
+=========================
+Run every command from the Java_version folder:
+
+cd ~/Documents/Collage/Graphs/Lab2/Java_version
+    -> go into the Java folder (all paths below start from here)
+
+Files in source/:
+    Main.java       - the lab demo + starts benchmark mode when it gets arguments
+    Graf.java       - the Graf class (BFS, DFS, paths, cheapest/most expensive, coloring, Graphviz)
+    Generator.java  - random graph from a seed (same graph as the C++/Python versions)
+    Bench.java      - benchmark mode (used by ../benchmark)
+
+
+
+# 1) build it
+
+javac -d build source/*.java
+    -> compiles ALL .java files from source/ into .class files in build/
+       -d build   put the compiled .class files into the build folder
+
+
+
+# 2) run the lab demo
+
+./run_terminal/graf
+    -> no arguments = lab demo: BFS + DFS from 1, all paths 1 -> 3 with costs,
+       cheapest / most expensive path, the graph as Graphviz text,
+       the cheapest / most expensive coloring + the coloring as Graphviz text
+       (run_terminal/graf is a small script that just runs: java -cp build Main)
+
+java -cp build Main
+    -> exactly the same thing, without the launcher script
+       -cp build   look for the compiled classes in build/
+       Main        the class whose main() is started
+
+
+
+# 3) save the output to source/out.txt
+
+./run_terminal/graf > source/out.txt
+    -> ">" sends everything the program prints into the file instead of the terminal
+
+
+diff source/out.txt ../CPP_version/source/out.txt && echo SAME
+    -> checks that Java prints exactly the same as C++ (no output from diff = same)
+
+
+
+# 4) pictures
+#    not made here: the output is the same as the C++ version (the fastest one),
+#    so graf.png and coloring.png are only in ../CPP_version/source/
+#    (see ../CPP_version/run_terminal/how_to_run.txt)
+
+
+
+# 5) benchmark mode (what ../bench.py calls)
+
+./run_terminal/graf <algo> <mode> <n> <density> <seed> [directed]
+    -> builds a random graph and runs ONE algorithm on it, prints one line:
+           RESULT time_ns=<time of the algorithm> answer=<result>
+       algo      traverse | paths | extremes | coloring
+       mode      iter (iterative) | rec (recursive)
+       n         number of nodes
+       density   0..100, % chance of every extra edge
+       seed      same seed = same graph (also in C++ / Python)
+       directed  0 or 1 (default 0)
+
+
+./run_terminal/graf coloring rec 8 30 42
+    -> recursive coloring on a random graph: 8 nodes, 30% density, seed 42
+
+./run_terminal/graf paths iter 12 30 42
+    -> counts all paths from 1 to 12 with the queue (iterative) version

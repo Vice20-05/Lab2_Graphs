@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+# runs the Java version (build it first): no args = lab demo, with args = benchmark mode
+exec java -cp "$(dirname "$0")/../build" Main "$@"

@@ -1,0 +1,83 @@
+HOW TO RUN - benchmark (C++ vs Java vs Python, iterative vs recursive)
+=====================================================================
+THE SCRIPT IS Lab2/bench.py - run every command from the Lab2 folder:
+
+cd ~/Documents/Collage/Graphs/Lab2
+    -> go into the Lab2 folder
+
+./bench.py
+    -> the benchmark script; it starts the Python from benchmark/.venv by itself
+       (same as: python3 bench.py)
+
+The pieces bench.py uses live in benchmark/ (each one does one job, change only the one you need):
+    config.py     - default settings: sizes per algorithm, density, repeats, timeout, seed
+    languages.py  - the 3 languages: folder, build command, chart color (add a language here)
+    cases.py      - makes the list of runs (algorithm x size x mode)
+    runner.py     - builds the programs, runs one case, measures time + memory
+    measure.c     - tiny C helper that reports the real peak memory of each run (built automatically)
+    report.py     - CSV files, terminal table, checks that every language gives the same answer
+    charts.py     - the PNG charts (matplotlib)
+    table.py      - the simple table: results.md
+
+
+
+# 1) one-time setup (already done)
+
+python3 -m venv benchmark/.venv
+    -> makes a private Python environment in benchmark/.venv/ (so nothing is installed system-wide)
+
+benchmark/.venv/bin/pip install -r benchmark/requirements.txt
+    -> installs matplotlib (needed for the charts) into it
+
+
+
+# 2) run everything
+
+./bench.py
+    -> builds C++ and Java, then runs every algorithm (traverse, paths, extremes, coloring)
+       in iter and rec mode, in all 3 languages, 3 times each
+       output: results/<date_time>/results.md   SIMPLE TABLE: algorithm time, iter / rec per language, fastest
+               results/<date_time>/raw.csv      every single run
+               results/<date_time>/summary.csv  median per language/algo/mode/size
+               results/<date_time>/<algo>.png   one chart per algorithm
+
+
+
+# 3) options (mix them as you like)
+
+./bench.py --help
+    -> lists every option
+
+./bench.py --algos coloring
+    -> only the coloring
+
+./bench.py --langs cpp java
+    -> only C++ and Java
+
+./bench.py --modes rec
+    -> only the recursive versions
+
+./bench.py --algos paths --sizes 8 10 12 --density 50
+    -> your own graph sizes and edge density (instead of config.py)
+
+./bench.py --repeats 5 --seed 7
+    -> run each case 5 times, on a different random graph
+
+./bench.py --directed
+    -> directed graphs
+
+./bench.py --timeout 10
+    -> kill a run after 10 s (bigger sizes of that combo are then skipped)
+
+./bench.py --no-build --no-charts
+    -> don't recompile, no charts (CSV files + results.md + terminal table)
+
+./bench.py --table results/2026-12-03_13-20-53
+    -> runs NOTHING, only (re)makes results.md for that earlier run and prints it
+
+
+
+What is measured:
+    algo ms  - time of the algorithm only (measured inside each program)
+    wall ms  - time of the whole process (includes starting Java / Python)
+    peak MB  - most memory the process used

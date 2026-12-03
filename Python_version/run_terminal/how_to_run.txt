@@ -1,0 +1,66 @@
+HOW TO RUN - Python version
+===========================
+Run every command from the Python_version folder:
+
+cd ~/Documents/Collage/Graphs/Lab2/Python_version
+    -> go into the Python folder (all paths below start from here)
+
+Files in source/:
+    main.py       - the lab demo + starts benchmark mode when it gets arguments
+    graf.py       - the Graf class (BFS, DFS, paths, cheapest/most expensive, coloring, Graphviz)
+    generator.py  - random graph from a seed (same graph as the C++/Java versions)
+    bench.py      - benchmark mode (used by ../benchmark)
+
+Nothing to build - Python runs the code directly.
+
+
+
+# 1) run the lab demo
+
+./run_terminal/graf
+    -> no arguments = lab demo: BFS + DFS from 1, all paths 1 -> 3 with costs,
+       cheapest / most expensive path, the graph as Graphviz text,
+       the cheapest / most expensive coloring + the coloring as Graphviz text
+       (run_terminal/graf is a small script that just runs: python3 source/main.py)
+
+python3 source/main.py
+    -> exactly the same thing, without the launcher script
+
+
+
+# 2) save the output to source/out.txt
+
+./run_terminal/graf > source/out.txt
+    -> ">" sends everything the program prints into the file instead of the terminal
+
+
+diff source/out.txt ../CPP_version/source/out.txt && echo SAME
+    -> checks that Python prints exactly the same as C++ (no output from diff = same)
+
+
+
+# 3) pictures
+#    not made here: the output is the same as the C++ version (the fastest one),
+#    so graf.png and coloring.png are only in ../CPP_version/source/
+#    (see ../CPP_version/run_terminal/how_to_run.txt)
+
+
+
+# 4) benchmark mode (what ../bench.py calls)
+
+./run_terminal/graf <algo> <mode> <n> <density> <seed> [directed]
+    -> builds a random graph and runs ONE algorithm on it, prints one line:
+           RESULT time_ns=<time of the algorithm> answer=<result>
+       algo      traverse | paths | extremes | coloring
+       mode      iter (iterative) | rec (recursive)
+       n         number of nodes
+       density   0..100, % chance of every extra edge
+       seed      same seed = same graph (also in C++ / Java)
+       directed  0 or 1 (default 0)
+
+
+./run_terminal/graf coloring rec 8 30 42
+    -> recursive coloring on a random graph: 8 nodes, 30% density, seed 42
+
+./run_terminal/graf paths iter 12 30 42
+    -> counts all paths from 1 to 12 with the queue (iterative) version

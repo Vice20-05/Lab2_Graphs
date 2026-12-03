@@ -1,0 +1,81 @@
+HOW TO RUN - C++ version
+========================
+Run every command from the CPP_version folder:
+
+cd ~/Documents/Collage/Graphs/Lab2/CPP_version
+    -> go into the C++ folder (all paths below start from here)
+
+Files in source/:
+    main.cpp       - the lab demo + starts benchmark mode when it gets arguments
+    graf.h/.cpp    - the Graf class (BFS, DFS, paths, cheapest/most expensive, coloring, Graphviz)
+    generator.h/.cpp - random graph from a seed (same graph as the Java/Python versions)
+    bench.h/.cpp   - benchmark mode (used by ../benchmark)
+
+
+
+# 1) build it
+
+g++ -std=c++17 -O2 -Wall -Wextra source/*.cpp -o run_terminal/graf
+    -> compiles ALL .cpp files from source/ into one program: run_terminal/graf
+       -std=c++17      use the C++17 standard
+       -O2             optimize (fast) - the benchmark uses this program
+       -Wall -Wextra   show all warnings
+       -o <file>       name of the finished program
+
+
+g++ -std=c++17 -g -Wall -Wextra source/*.cpp -o build/main
+    -> debug build for gdb / VS Code (F5): -g keeps the debug info, no optimization
+
+
+
+# 2) run the lab demo
+
+./run_terminal/graf
+    -> no arguments = lab demo: BFS + DFS from 1, all paths 1 -> 3 with costs,
+       cheapest / most expensive path, the graph as Graphviz text,
+       the cheapest / most expensive coloring + the coloring as Graphviz text
+
+
+
+# 3) save the output to source/out.txt
+
+./run_terminal/graf > source/out.txt
+    -> ">" sends everything the program prints into the file instead of the terminal
+
+
+
+# 4) pictures (only made here - C++ is the fastest, and the Java / Python
+#    versions print exactly the same graph text, so the pictures would be the same)
+
+./run_terminal/graf | sed -n '/graph G {/,/^}/p' | dot -Tpng -o source/graf.png && xdg-open source/graf.png
+    -> the graph, every node colored by its price (cheap = green, expensive = red)
+       |                            pass the output of one command to the next one
+       sed -n '/graph G {/,/^}/p'   keep only the lines from "graph G {" to the closing "}"
+       dot -Tpng -o <file>          Graphviz draws that text into a png
+       && xdg-open <file>           if it worked, open the picture
+
+
+./run_terminal/graf | sed -n '/graph Coloring {/,/^}/p' | dot -Tpng -o source/coloring.png && xdg-open source/coloring.png
+    -> the cheapest and the most expensive coloring side by side
+       (same idea, sed cuts out the "graph Coloring {" part)
+
+
+
+# 5) benchmark mode (what ../bench.py calls)
+
+./run_terminal/graf <algo> <mode> <n> <density> <seed> [directed]
+    -> builds a random graph and runs ONE algorithm on it, prints one line:
+           RESULT time_ns=<time of the algorithm> answer=<result>
+       algo      traverse | paths | extremes | coloring
+       mode      iter (iterative) | rec (recursive)
+       n         number of nodes
+       density   0..100, % chance of every extra edge
+       seed      same seed = same graph (also in Java / Python)
+       directed  0 or 1 (default 0)
+
+
+./run_terminal/graf coloring rec 8 30 42
+    -> recursive coloring on a random graph: 8 nodes, 30% density, seed 42
+
+./run_terminal/graf paths iter 12 30 42
+    -> counts all paths from 1 to 12 with the queue (iterative) version
