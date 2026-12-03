@@ -89,7 +89,7 @@ benchmark/.venv/bin/pip install -r benchmark/requirements.txt
 ./bench.py --no-graphs
     -> no graph pictures
 
-./bench.py --table results/2026-12-03_14-32-58
+./bench.py --table results/2026-12-03_14-50-11
     -> runs NOTHING, only (re)makes results.md + the graph pictures for that earlier run and prints it
 
 

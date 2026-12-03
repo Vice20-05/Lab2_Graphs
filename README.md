@@ -250,7 +250,7 @@ mismatches.
 ./bench.py --timeout 10                              # slow runs are killed, bigger sizes skipped
 ./bench.py --no-build --no-charts
 ./bench.py --draw-max 30 / --no-graphs              # bigger graph pictures / none
-./bench.py --table results/2026-12-03_14-32-58       # only remake results.md (+ pictures) of an old run
+./bench.py --table results/2026-12-03_14-50-11       # only remake results.md (+ pictures) of an old run
 ./bench.py --help
 ```
 
@@ -265,32 +265,53 @@ benchmark/.venv/bin/pip install -r benchmark/requirements.txt
 
 ## Results
 
-From the run `results/2026-12-03_14-32-58`: undirected random graphs, seed 42, the largest size
-of each algorithm, **algorithm time in ms** (median of 3 runs). A directed run gave the same
-answers in every language and mode as well.
+From the run `results/2026-12-03_14-50-11`: random graphs with seed 42, the largest size of each
+algorithm, **algorithm time in ms** (median of 3 runs). Every language and both modes gave the
+same answers on every graph, undirected and directed.
+
+### Undirected graphs
 
 | Algorithm | n | C++ iter / rec | Java iter / rec | Python iter / rec | Fastest |
 |---|--:|--:|--:|--:|---|
-| BFS traversal (10% edges) | 3000 | 12.6 / 18.1 | 27.2 / 33.5 | 210 / 260 | **C++ iter** |
-| all paths (30%) | 16 | 161 / 176 | 236 / 272 | 1209 / 1502 | **C++ iter** |
-| cheapest / most expensive path (30%) | 16 | 142 / 156 | 201 / 241 | 1266 / 1532 | **C++ iter** |
-| coloring, extra (30%) | 13 | 27.3 / 28.8 | 40.5 / 39.5 | 1323 / 1256 | **C++ iter** |
+| BFS traversal (10% edges) | 3000 | 14.1 / 17.5 | 30.1 / 37.2 | 215 / 264 | **C++ iter** |
+| all paths (30%) | 16 | 190 / 248 | 322 / 565 | 1740 / 1710 | **C++ iter** |
+| cheapest / most expensive path (30%) | 16 | 161 / 167 | 250 / 278 | 1330 / 1640 | **C++ iter** |
+| coloring, extra (30%) | 13 | 26.6 / 30.0 | 50.6 / 42.2 | 1350 / 1290 | **C++ iter** |
 
-Peak memory for all paths at `n = 16` (129 550 paths):
+### Directed graphs
+
+| Algorithm | n | C++ iter / rec | Java iter / rec | Python iter / rec | Fastest |
+|---|--:|--:|--:|--:|---|
+| BFS traversal (10% edges) | 3000 | 13.8 / 17.8 | 27.3 / 32.9 | 205 / 240 | **C++ iter** |
+| all paths (30%) | 16 | 131 / 132 | 192 / 230 | 892 / 1081 | **C++ iter** |
+| cheapest / most expensive path (30%) | 16 | 123 / 126 | 182 / 232 | 1180 / 1142 | **C++ iter** |
+| coloring, extra (30%) | 13 | 1.28 / 1.33 | 7.69 / 5.42 | 54.3 / 51.8 | **C++ iter** |
+
+Peak memory for all paths at `n = 16`:
 
 | | C++ | Java | Python |
 |---|--:|--:|--:|
-| iterative BFS (queue) | 23 MB | 187 MB | 51 MB |
-| recursive BFS (levels) | 124 MB | 223 MB | 172 MB |
+| undirected (269 541 paths), iterative BFS (queue) | 23 MB | 193 MB | 51 MB |
+| undirected, recursive BFS (levels) | 124 MB | 224 MB | 173 MB |
+| directed (184 094 paths), iterative BFS (queue) | 19 MB | 138 MB | 42 MB |
+| directed, recursive BFS (levels) | 95 MB | 171 MB | 135 MB |
+
+The run folder also has pictures of every small graph it used (`graphs/undirected/`,
+`graphs/directed/`) and one chart per algorithm (`charts/undirected/`, `charts/directed/`).
 
 **What this shows**
 
-- **C++ is the fastest everywhere**, Java comes second (1.4-2.2x slower), and Python is
-  about 8-50x slower than C++.
-- **For BFS, the iterative version wins.** Both do the same work in the same order, but the
-  recursive one keeps a **whole level** in memory (the current level plus the next one), while
-  the queue drops each path as soon as it has been processed. That makes the recursive one
-  about 10-45% slower, and on the path searches it uses up to about 5x more memory.
+- **C++ is the fastest everywhere**, Java comes second (about 1.5-2x slower), and Python is
+  about 7-50x slower than C++.
+- **For BFS, the iterative version usually wins.** Both do the same work in the same order,
+  but the recursive one keeps a **whole level** in memory (the current level plus the next
+  one), while the queue drops each path as soon as it has been processed. The recursive one is
+  mostly 0-30% slower (a few cases are a tie), and on the path searches it always uses
+  more memory, up to about 5x.
+- **Directed graphs are a bit faster** for the path searches: with the edges going one way
+  there are fewer paths (184 094 vs 269 541 at `n = 16`). The **coloring** is much faster on the
+  directed graphs: this generator gives them more edges, and more neighbours means fewer valid
+  colorings to try.
 - **For the coloring (extra)**, the loop and the recursion are almost the same: same search,
   and a function call costs very little.
 - **Start-up matters for small graphs:** Java needs about 80-100 ms just to start the JVM and

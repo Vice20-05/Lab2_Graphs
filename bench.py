@@ -61,7 +61,7 @@ def parse_args():
     p.add_argument("--draw-max", type=int, default=config.DRAW_MAX_N, metavar="N",
                    help="only draw graphs with at most N nodes (default %(default)s)")
     p.add_argument("--table", metavar="RUN_DIR",
-                   help="don't benchmark, only (re)make results.md for an earlier run, e.g. results/2026-12-03_13-20-53")
+                   help="don't benchmark, only (re)make results.md for an earlier run, e.g. results/2026-12-03_14-50-11")
     return p.parse_args()
 
 
