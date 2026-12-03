@@ -19,6 +19,8 @@ class Summary:
     mode: str
     n: int
     density: int
+    seed: int
+    directed: bool
     runs: int
     algo_ms: float      # median
     wall_ms: float      # median
@@ -40,11 +42,12 @@ def summarize(measurements: list[Measurement]) -> list[Summary]:
     groups = defaultdict(list)
     for m in measurements:
         if m.status == "ok":
-            groups[(m.lang, m.case.algo, m.case.mode, m.case.n, m.case.density)].append(m)
+            c = m.case
+            groups[(m.lang, c.algo, c.mode, c.n, c.density, c.seed, c.directed)].append(m)
     rows = []
-    for (lang, algo, mode, n, density), ms in groups.items():
+    for (lang, algo, mode, n, density, seed, directed), ms in groups.items():
         rows.append(Summary(
-            lang, algo, mode, n, density, len(ms),
+            lang, algo, mode, n, density, seed, directed, len(ms),
             algo_ms=median(m.algo_ms for m in ms),
             wall_ms=median(m.wall_ms for m in ms),
             max_rss_kb=max(m.max_rss_kb for m in ms),
@@ -57,10 +60,10 @@ def summarize(measurements: list[Measurement]) -> list[Summary]:
 def write_summary_csv(rows: list[Summary], path: Path) -> None:
     with path.open("w", newline="") as f:
         w = csv.writer(f)
-        w.writerow(["lang", "algo", "mode", "n", "density", "runs",
+        w.writerow(["lang", "algo", "mode", "n", "density", "seed", "directed", "runs",
                     "median_algo_ms", "median_wall_ms", "max_rss_kb", "answer"])
         for r in rows:
-            w.writerow([r.lang, r.algo, r.mode, r.n, r.density, r.runs,
+            w.writerow([r.lang, r.algo, r.mode, r.n, r.density, r.seed, int(r.directed), r.runs,
                         f"{r.algo_ms:.3f}", f"{r.wall_ms:.3f}", r.max_rss_kb, r.answer])
 
 
@@ -86,5 +89,6 @@ def check_answers(measurements: list[Measurement]) -> list[str]:
         if len(by_answer) > 1:
             algo, n, density, seed, directed = key
             detail = "; ".join(f"{ans} <- {', '.join(sorted(who))}" for ans, who in by_answer.items())
-            problems.append(f"{algo} n={n} density={density} seed={seed}: {detail}")
+            kind = "directed" if directed else "undirected"
+            problems.append(f"{algo} n={n} density={density} seed={seed} {kind}: {detail}")
     return problems

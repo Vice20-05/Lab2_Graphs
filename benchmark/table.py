@@ -18,7 +18,9 @@ def load_summary(path: Path) -> list[Summary]:
         for r in csv.DictReader(f):
             rows.append(Summary(
                 lang=r["lang"], algo=r["algo"], mode=r["mode"], n=int(r["n"]),
-                density=int(r["density"]), runs=int(r["runs"]),
+                density=int(r["density"]),
+                seed=int(r.get("seed", -1)), directed=r.get("directed", "0") == "1",   # older runs: unknown
+                runs=int(r["runs"]),
                 algo_ms=float(r["median_algo_ms"]), wall_ms=float(r["median_wall_ms"]),
                 max_rss_kb=int(r["max_rss_kb"]), answer=r["answer"],
             ))
@@ -36,6 +38,18 @@ def fmt_ms(ms: float) -> str:
     return f"{ms:.3f}"
 
 
+def graph_kind(rows: list[Summary]) -> str:
+    kinds = {r.directed for r in rows}
+    if len(kinds) > 1:
+        return "directed and undirected"
+    return "directed" if kinds.pop() else "undirected"
+
+
+def seed_text(rows: list[Summary]) -> str:
+    seeds = sorted({r.seed for r in rows})
+    return "unknown" if seeds == [-1] else ", ".join(str(s) for s in seeds)
+
+
 def make_markdown(rows: list[Summary], title: str) -> str:
     langs = [l for l in LANGUAGES.values() if any(r.lang == l.name for r in rows)]
     order = list(ALGORITHMS)   # same order as config.py
@@ -45,6 +59,8 @@ def make_markdown(rows: list[Summary], title: str) -> str:
 
     lines = [
         f"# Benchmark results - {title}",
+        "",
+        f"Graphs: **{graph_kind(rows)}**, random, seed **{seed_text(rows)}**.",
         "",
         "Algorithm time in **ms** (median, measured inside each program, start-up not counted).",
         "Each cell is **iterative / recursive**; `-` = not run (timed out).",

@@ -2,6 +2,7 @@
 
 #include <iostream>
 #include <queue>
+#include <stdexcept>
 
 using namespace std;
 
@@ -9,23 +10,31 @@ const char* colorName[NCOLORS + 1]  = { "", "White", "Black", "Red", "Green", "B
 int         colorPrice[NCOLORS + 1] = { 0, 10, 20, 30, 40, 50 };
 const char* colorFill[NCOLORS + 1]  = { "", "white", "black", "#d62828", "#2a9d4b", "#1f5fbf" };
 
+const long long MOD = 1000000007;   // keeps the path checksum small
+
 
 Graf::Graf(int n, bool directed)
-    : n(n),
-      a(n + 1, vector<int>(n + 1, 0)),
-      price(n + 1, 0),
-      directed(directed),
-      pathCount(0), minCost(-1), maxCost(-1),
-      color(n + 1, 0), minColor(n + 1, 0), maxColor(n + 1, 0),
-      minColorCost(-1), maxColorCost(-1) {}
-
-void Graf::addEdge(int x, int y) {
-    a[x][y] = 1;
-    if (!directed) a[y][x] = 1;   // undirected = both ways
+    : n(n), directed(directed),
+      pathCount(0), pathChecksum(0), minCost(-1), maxCost(-1),
+      minColorCost(-1), maxColorCost(-1) {
+    if (n < 1) throw invalid_argument("a graph needs at least 1 node (got " + to_string(n) + ")");
+    a.assign(n + 1, vector<int>(n + 1, 0));
+    color.assign(n + 1, 0);
+    minColor.assign(n + 1, 0);
+    maxColor.assign(n + 1, 0);
 }
 
-void Graf::setPrice(int node, int p) {
-    price[node] = p;
+void Graf::checkNode(int x) const {
+    if (x < 1 || x > n)
+        throw invalid_argument("node " + to_string(x) + " is not between 1 and " + to_string(n));
+}
+
+void Graf::addEdge(int x, int y, int cost) {
+    checkNode(x);
+    checkNode(y);
+    if (cost < 1) throw invalid_argument("edge cost must be at least 1 (0 means \"no edge\")");
+    a[x][y] = cost;
+    if (!directed) a[y][x] = cost;   // undirected = both ways
 }
 
 bool Graf::inPath(const vector<int>& path, int node) const {
@@ -41,18 +50,19 @@ void Graf::printPath(const vector<int>& path) const {
     }
 }
 
-// cost of a path = sum of the prices of its nodes
+// cost of a path = sum of the costs of its edges
 int Graf::pathCost(const vector<int>& path) const {
     int sum = 0;
-    for (int x : path)
-        sum += price[x];
+    for (int k = 0; k + 1 < (int)path.size(); k++)
+        sum += a[path[k]][path[k + 1]];
     return sum;
 }
 
-// ---------------- a) + b) traversal ----------------
+// ---------------- a) + b) BFS ----------------
 
 // the teacher's BFS (iterative, with a queue array)
 vector<int> Graf::bfsOrder(int start) {
+    checkNode(start);
     vector<int> viz(n + 1, 0), coada(n + 2), order;
     int p = 1, u = 1;
     coada[1] = start;
@@ -71,7 +81,31 @@ vector<int> Graf::bfsOrder(int start) {
     return order;
 }
 
-// recursive DFS: visit v, then go deep into every unvisited neighbour
+// recursive BFS: every call handles one whole level, then calls itself with the next level
+void Graf::bfsLevel(const vector<int>& level, vector<int>& viz, vector<int>& order) {
+    if (level.empty()) return;          // no more nodes -> done
+    vector<int> next;
+    for (int v : level) {
+        order.push_back(v);
+        for (int i = 1; i <= n; i++) {
+            if (a[v][i] && !viz[i]) {
+                viz[i] = 1;
+                next.push_back(i);
+            }
+        }
+    }
+    bfsLevel(next, viz, order);
+}
+
+vector<int> Graf::bfsOrderRec(int start) {
+    checkNode(start);
+    vector<int> viz(n + 1, 0), order;
+    viz[start] = 1;
+    bfsLevel({ start }, viz, order);
+    return order;
+}
+
+// extra: recursive DFS (go deep into the first unvisited neighbour)
 void Graf::dfsRec(int v, vector<int>& viz, vector<int>& order) {
     viz[v] = 1;
     order.push_back(v);
@@ -81,26 +115,49 @@ void Graf::dfsRec(int v, vector<int>& viz, vector<int>& order) {
 }
 
 vector<int> Graf::dfsOrder(int start) {
+    checkNode(start);
     vector<int> viz(n + 1, 0), order;
     dfsRec(start, viz, order);
     return order;
 }
 
-void Graf::bfs(int start) {
-    for (int v : bfsOrder(start)) cout << v << " ";
+static void printOrder(const vector<int>& order) {
+    for (int v : order) cout << v << " ";
     cout << endl;
 }
 
-void Graf::dfs(int start) {
-    for (int v : dfsOrder(start)) cout << v << " ";
-    cout << endl;
+void Graf::bfs(int start)    { printOrder(bfsOrder(start)); }
+void Graf::bfsRec(int start) { printOrder(bfsOrderRec(start)); }
+void Graf::dfs(int start)    { printOrder(dfsOrder(start)); }
+
+// ---------------- c) all paths (BFS) ----------------
+
+void Graf::resetPaths() {
+    pathCount = 0;
+    pathChecksum = 0;
+    minCost = maxCost = -1;
+    cheapest.clear();
+    priciest.clear();
 }
 
-// ---------------- c) all paths ----------------
+// one finished path: count it, add it to the checksum, print it if asked
+void Graf::foundPath(const vector<int>& path, bool print) {
+    pathCount++;
+    long long h = 0;
+    for (int k = 0; k < (int)path.size(); k++)
+        h = (h + (long long)(k + 1) * path[k]) % MOD;
+    pathChecksum = (pathChecksum + (pathCount % MOD) * h) % MOD;
+    if (print) {
+        printPath(path);
+        cout << "  (cost " << pathCost(path) << ")" << endl;
+    }
+}
 
-// iterative: a queue of unfinished paths
+// iterative BFS: a queue of unfinished paths
 long long Graf::allPathsIter(int from, int to, bool print) {
-    long long count = 0;
+    checkNode(from);
+    checkNode(to);
+    resetPaths();
     queue<vector<int>> q;
     q.push({ from });
     while (!q.empty()) {
@@ -109,11 +166,7 @@ long long Graf::allPathsIter(int from, int to, bool print) {
         int last = path.back();
 
         if (last == to) {
-            count++;
-            if (print) {
-                printPath(path);
-                cout << "  (cost " << pathCost(path) << ")" << endl;
-            }
+            foundPath(path, print);
             continue;
         }
 
@@ -125,40 +178,42 @@ long long Graf::allPathsIter(int from, int to, bool print) {
             }
         }
     }
-    return count;
+    return pathCount;
 }
 
-// recursive backtracking: extend the path by one node, go deeper, then undo
-void Graf::allPathsStep(int to, vector<int>& path, vector<int>& onPath,
-                        bool print, long long& count) {
-    int last = path.back();
-    if (last == to) {
-        count++;
-        if (print) {
-            printPath(path);
-            cout << "  (cost " << pathCost(path) << ")" << endl;
+// recursive BFS: every call handles all paths of one length, then calls itself
+// with the paths that are one edge longer (same order as the queue version)
+void Graf::pathsLevel(const vector<vector<int>>& level, int to, bool print) {
+    if (level.empty()) return;
+    vector<vector<int>> next;
+    for (const vector<int>& path : level) {
+        int last = path.back();
+        if (last == to) {
+            foundPath(path, print);
+            continue;
         }
-        return;
-    }
-    for (int i = 1; i <= n; i++) {
-        if (a[last][i] && !onPath[i]) {
-            path.push_back(i); onPath[i] = 1;
-            allPathsStep(to, path, onPath, print, count);
-            path.pop_back();   onPath[i] = 0;
+        for (int i = 1; i <= n; i++) {
+            if (a[last][i] && !inPath(path, i)) {
+                next.push_back(path);
+                next.back().push_back(i);
+            }
         }
     }
+    pathsLevel(next, to, print);
 }
 
 long long Graf::allPathsRec(int from, int to, bool print) {
-    long long count = 0;
-    vector<int> path = { from }, onPath(n + 1, 0);
-    onPath[from] = 1;
-    allPathsStep(to, path, onPath, print, count);
-    return count;
+    checkNode(from);
+    checkNode(to);
+    resetPaths();
+    pathsLevel({ { from } }, to, print);
+    return pathCount;
 }
 
-// ---------------- d) + e) cheapest and most expensive path ----------------
+// ---------------- d) + e) cheapest and most expensive path (BFS) ----------------
 
+// strict < and > keep the path found FIRST when costs are equal;
+// BFS finds shorter paths first, so ties go to fewer edges, then smaller node numbers
 void Graf::checkPath(const vector<int>& path) {
     pathCount++;
     int c = pathCost(path);
@@ -167,8 +222,9 @@ void Graf::checkPath(const vector<int>& path) {
 }
 
 void Graf::findExtremesIter(int from, int to) {
-    pathCount = 0;
-    minCost = maxCost = -1;
+    checkNode(from);
+    checkNode(to);
+    resetPaths();
 
     queue<vector<int>> q;
     q.push({ from });
@@ -192,27 +248,30 @@ void Graf::findExtremesIter(int from, int to) {
     }
 }
 
-void Graf::extremesStep(int to, vector<int>& path, vector<int>& onPath) {
-    int last = path.back();
-    if (last == to) {
-        checkPath(path);
-        return;
-    }
-    for (int i = 1; i <= n; i++) {
-        if (a[last][i] && !onPath[i]) {
-            path.push_back(i); onPath[i] = 1;
-            extremesStep(to, path, onPath);
-            path.pop_back();   onPath[i] = 0;
+void Graf::extremesLevel(const vector<vector<int>>& level, int to) {
+    if (level.empty()) return;
+    vector<vector<int>> next;
+    for (const vector<int>& path : level) {
+        int last = path.back();
+        if (last == to) {
+            checkPath(path);
+            continue;
+        }
+        for (int i = 1; i <= n; i++) {
+            if (a[last][i] && !inPath(path, i)) {
+                next.push_back(path);
+                next.back().push_back(i);
+            }
         }
     }
+    extremesLevel(next, to);
 }
 
 void Graf::findExtremesRec(int from, int to) {
-    pathCount = 0;
-    minCost = maxCost = -1;
-    vector<int> path = { from }, onPath(n + 1, 0);
-    onPath[from] = 1;
-    extremesStep(to, path, onPath);
+    checkNode(from);
+    checkNode(to);
+    resetPaths();
+    extremesLevel({ { from } }, to);
 }
 
 void Graf::printExtremes(int from, int to) const {
@@ -230,35 +289,24 @@ void Graf::printExtremes(int from, int to) const {
 
 // ---------------- f) Graphviz ----------------
 
-// prints Graphviz text -> render with:  dot -Tpng graf.dot -o graf.png
-// every node is colored by its price: cheapest = green, priciest = red
-void Graf::printDot() const {
-    int lo = price[1], hi = price[1];
-    for (int i = 2; i <= n; i++) {
-        if (price[i] < lo) lo = price[i];
-        if (price[i] > hi) hi = price[i];
-    }
-
-    cout << (directed ? "digraph G {\n" : "graph G {\n");
-    cout << "  node [style=filled, fontcolor=black];\n";
-    for (int i = 1; i <= n; i++) {
-        // 0.0 = cheapest, 1.0 = most expensive
-        double t = (hi == lo) ? 0.0 : (double)(price[i] - lo) / (hi - lo);
-        // Graphviz HSV color: hue 0.33 = green ... 0.0 = red
-        double hue = 0.33 * (1.0 - t);
-        cout << "  " << i << " [label=\"" << i << "\\n$" << price[i]
-             << "\", fillcolor=\"" << hue << " 0.6 0.95\"];\n";
-    }
+// render with:  sed -n '/graph G {/,/^}/p' out.txt | dot -Tpng -o graf.png
+void Graf::printDot(const string& name) const {
+    cout << (directed ? "digraph " : "graph ") << name << " {\n";
+    cout << "  node [shape=circle, style=filled, fillcolor=\"#dce9f9\", color=gray40];\n";
+    cout << "  edge [color=gray40, fontcolor=\"#b03030\"];\n";
+    for (int i = 1; i <= n; i++)          // every node, also the ones without edges
+        cout << "  " << i << ";\n";
     for (int i = 1; i <= n; i++)
         for (int j = 1; j <= n; j++) {
             if (!a[i][j]) continue;
             if (!directed && j < i) continue;   // don't print undirected edges twice
-            cout << "  " << i << (directed ? " -> " : " -- ") << j << ";\n";
+            cout << "  " << i << (directed ? " -> " : " -- ") << j
+                 << " [label=\"" << a[i][j] << "\"];\n";
         }
     cout << "}\n";
 }
 
-// ---------------- g) graph coloring ----------------
+// ---------------- extra: graph coloring ----------------
 
 // can node get color c? (no neighbour may already have it)
 bool Graf::canUse(int node, int c) const {

@@ -17,21 +17,18 @@ class Rng:
 
 
 def random_graph(n, density, seed, directed):
-    """n nodes with prices 1..100, a chain 1-2-...-n (so 1 can always reach n),
-    plus every other edge with a chance of density% (0..100)."""
+    """n nodes, a chain 1-2-...-n (so 1 can always reach n), plus every other edge
+    with a chance of density% (0..100); every edge gets a random cost 1..100."""
     rng = Rng(seed)
     g = Graf(n, directed)
 
-    for i in range(1, n + 1):
-        g.set_price(i, 1 + rng.next() % 100)
-
     for i in range(1, n):
-        g.add_edge(i, i + 1)
+        g.add_edge(i, i + 1, 1 + rng.next() % 100)
 
     for i in range(1, n + 1):
         for j in range(1 if directed else i + 1, n + 1):
             if i == j:
                 continue
             if rng.next() % 100 < density:
-                g.add_edge(i, j)
+                g.add_edge(i, j, 1 + rng.next() % 100)
     return g

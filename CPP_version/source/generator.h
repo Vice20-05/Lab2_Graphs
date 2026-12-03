@@ -14,6 +14,6 @@ public:
     }
 };
 
-// n nodes with prices 1..100, a chain 1-2-...-n (so 1 can always reach n),
-// plus every other edge with a chance of density% (0..100)
+// n nodes, a chain 1-2-...-n (so 1 can always reach n), plus every other edge
+// with a chance of density% (0..100); every edge gets a random cost 1..100
 Graf randomGraph(int n, int density, uint64_t seed, bool directed);

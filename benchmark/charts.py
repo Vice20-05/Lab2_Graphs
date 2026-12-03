@@ -47,7 +47,8 @@ def plot_algo(rows: list[Summary], algo: str, langs: list[Language], out: Path) 
 
     fig, axes = plt.subplots(1, len(PANELS), figsize=(16, 5), constrained_layout=True)
     density = rows[0].density
-    fig.suptitle(f"{algo}: C++ vs Java vs Python, iterative vs recursive  (density {density}%)",
+    kind = "directed" if rows[0].directed else "undirected"
+    fig.suptitle(f"{algo}: C++ vs Java vs Python, iterative vs recursive  ({kind}, density {density}%, seed {rows[0].seed})",
                  color=TEXT, fontsize=14, fontweight="bold")
 
     for ax, (field, title, ylabel, log) in zip(axes, PANELS):

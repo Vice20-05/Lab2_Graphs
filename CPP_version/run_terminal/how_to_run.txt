@@ -7,9 +7,10 @@ cd ~/Documents/Collage/Graphs/Lab2/CPP_version
 
 Files in source/:
     main.cpp       - the lab demo + starts benchmark mode when it gets arguments
-    graf.h/.cpp    - the Graf class (BFS, DFS, paths, cheapest/most expensive, coloring, Graphviz)
+    graf.h/.cpp    - the Graf class: BFS (iterative + recursive), all paths, cheapest/most expensive path,
+                     Graphviz text; extras: DFS, graph coloring
     generator.h/.cpp - random graph from a seed (same graph as the Java/Python versions)
-    bench.h/.cpp   - benchmark mode (used by ../benchmark)
+    bench.h/.cpp   - benchmark mode (used by ../bench.py)
 
 
 
@@ -31,9 +32,15 @@ g++ -std=c++17 -g -Wall -Wextra source/*.cpp -o build/main
 # 2) run the lab demo
 
 ./run_terminal/graf
-    -> no arguments = lab demo: BFS + DFS from 1, all paths 1 -> 3 with costs,
-       cheapest / most expensive path, the graph as Graphviz text,
-       the cheapest / most expensive coloring + the coloring as Graphviz text
+    -> no arguments = lab demo, one part per task:
+       a) BFS on an undirected graph (iterative + recursive, DFS as extra)
+       b) BFS on a directed graph (from 3 start nodes)
+       c) all paths with BFS on a directed graph
+       d) cheapest / most expensive path, undirected graph with edge costs
+          (the task's example: A -> B -> C = 25)
+       e) the same on a directed graph (+ a "No path" check, edges are one way)
+       f) the graphs of d) and e) as Graphviz text
+       extra: cheapest / most expensive graph coloring + its Graphviz text
 
 
 
@@ -47,12 +54,17 @@ g++ -std=c++17 -g -Wall -Wextra source/*.cpp -o build/main
 # 4) pictures (only made here - C++ is the fastest, and the Java / Python
 #    versions print exactly the same graph text, so the pictures would be the same)
 
-./run_terminal/graf | sed -n '/graph G {/,/^}/p' | dot -Tpng -o source/graf.png && xdg-open source/graf.png
-    -> the graph, every node colored by its price (cheap = green, expensive = red)
+./run_terminal/graf | sed -n '/^graph G {/,/^}/p' | dot -Tpng -o source/graf.png && xdg-open source/graf.png
+    -> f) the undirected graph of d), every edge labeled with its cost
        |                            pass the output of one command to the next one
-       sed -n '/graph G {/,/^}/p'   keep only the lines from "graph G {" to the closing "}"
+       sed -n '/^graph G {/,/^}/p'  keep only the lines from "graph G {" to the closing "}"
+                                    (^ = the line must START with it)
        dot -Tpng -o <file>          Graphviz draws that text into a png
        && xdg-open <file>           if it worked, open the picture
+
+
+./run_terminal/graf | sed -n '/^digraph Directed {/,/^}/p' | dot -Tpng -o source/graf_directed.png && xdg-open source/graf_directed.png
+    -> f) the directed graph of e), with arrows and costs
 
 
 ./run_terminal/graf | sed -n '/graph Coloring {/,/^}/p' | dot -Tpng -o source/coloring.png && xdg-open source/coloring.png
@@ -68,14 +80,24 @@ g++ -std=c++17 -g -Wall -Wextra source/*.cpp -o build/main
            RESULT time_ns=<time of the algorithm> answer=<result>
        algo      traverse | paths | extremes | coloring
        mode      iter (iterative) | rec (recursive)
-       n         number of nodes
+       n         number of nodes, 1..20000 (the matrix needs n*n memory)
        density   0..100, % chance of every extra edge
        seed      same seed = same graph (also in Java / Python)
        directed  0 or 1 (default 0)
+       answer    traverse: <visited>/<checksum of the BFS order>
+                 paths:    <count>/<checksum of all the paths>
+                 extremes: <count>/<min>/<max>/<cheapest path>/<most expensive path>
+                 coloring: <min>/<max>/<cheapest coloring>/<most expensive coloring>
+                 -> the same in every language and in both modes when the results are the same
+       wrong arguments -> "error: ..." + the usage line, exit code 1
 
 
 ./run_terminal/graf coloring rec 8 30 42
     -> recursive coloring on a random graph: 8 nodes, 30% density, seed 42
 
 ./run_terminal/graf paths iter 12 30 42
-    -> counts all paths from 1 to 12 with the queue (iterative) version
+    -> counts all paths from 1 to 12 with the queue (iterative) BFS
+       (rec = recursive BFS: one call per path length)
+
+./run_terminal/graf extremes rec 10 30 42 1
+    -> cheapest / most expensive path 1 -> 10 on a DIRECTED random graph, recursive BFS

@@ -1,18 +1,20 @@
-import java.math.BigDecimal;
-import java.math.MathContext;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
 /**
- * Graph with prices on the nodes. Nodes are numbered 1..n.
+ * Graph with a cost on every edge (adjacency matrix). Nodes are numbered 1..n.
  *
- * Every algorithm has an iterative and a recursive version:
- *   traversal              : bfsOrder (iterative)   / dfsOrder (recursive)
- *   all paths              : allPathsIter           / allPathsRec
- *   cheapest/priciest path : findExtremesIter       / findExtremesRec
- *   graph coloring         : findColoringsIter      / findColorings (recursive)
+ *   a) b) BFS            : bfsOrder (iterative, queue)  / bfsOrderRec (recursive, one level per call)
+ *   c)    all paths      : allPathsIter                 / allPathsRec        (both are BFS)
+ *   d) e) cheapest / most expensive path:
+ *                          findExtremesIter             / findExtremesRec    (both are BFS)
+ *   f)    Graphviz text  : printDot
+ *   extra: dfsOrder (recursive DFS), graph coloring (findColorings / findColoringsIter)
+ *
+ * Every method checks its node numbers and throws IllegalArgumentException
+ * if a node is not between 1 and n.
  */
 public class Graf {
     // colors for the graph coloring (index 0 = "no color yet")
@@ -21,46 +23,58 @@ public class Graf {
     static final int[] COLOR_PRICE = { 0, 10, 20, 30, 40, 50 };
     static final String[] COLOR_FILL = { "", "white", "black", "#d62828", "#2a9d4b", "#1f5fbf" };
 
+    static final long MOD = 1_000_000_007L;   // keeps the path checksum small
+
     private final int n;
-    private final int[][] a;       // a[x][y] = 1 if there is an edge x -> y, 0 = no edge
-    private final int[] price;     // price[x] = price of node x
+    private final int[][] a;       // a[x][y] = cost of the edge x -> y, 0 = no edge
     private final boolean directed;
 
-    // result of the last cheapest / most expensive path search
+    // result of the last path search
     private long pathCount = 0;
+    private long pathChecksum = 0;            // fingerprint of the paths (for the benchmark)
     private int minCost = -1, maxCost = -1;   // -1 = nothing found yet
     private List<Integer> cheapest = new ArrayList<>(), priciest = new ArrayList<>();
 
-    // graph coloring
+    // graph coloring (extra)
     private int[] color;                 // color[x] = color of node x right now (0 = none)
     private int[] minColor, maxColor;    // best colorings found so far
     private int minColorCost = -1, maxColorCost = -1;
 
     public Graf(int n, boolean directed) {
+        if (n < 1) throw new IllegalArgumentException("a graph needs at least 1 node (got " + n + ")");
         this.n = n;
         this.directed = directed;
         a = new int[n + 1][n + 1];
-        price = new int[n + 1];
         color = new int[n + 1];
         minColor = new int[n + 1];
         maxColor = new int[n + 1];
     }
 
     public int size() { return n; }
+    public boolean isDirected() { return directed; }
+
+    private void checkNode(int x) {
+        if (x < 1 || x > n)
+            throw new IllegalArgumentException("node " + x + " is not between 1 and " + n);
+    }
 
     public void addEdge(int x, int y) {
-        a[x][y] = 1;
-        if (!directed) a[y][x] = 1;   // undirected = both ways
+        addEdge(x, y, 1);
     }
 
-    public void setPrice(int node, int p) {
-        price[node] = p;
+    public void addEdge(int x, int y, int cost) {
+        checkNode(x);
+        checkNode(y);
+        if (cost < 1) throw new IllegalArgumentException("edge cost must be at least 1 (0 means \"no edge\")");
+        a[x][y] = cost;
+        if (!directed) a[y][x] = cost;   // undirected = both ways
     }
 
-    // cost of a path = sum of the prices of its nodes
+    // cost of a path = sum of the costs of its edges
     public int pathCost(List<Integer> path) {
         int sum = 0;
-        for (int x : path) sum += price[x];
+        for (int k = 0; k + 1 < path.size(); k++)
+            sum += a[path.get(k)][path.get(k + 1)];
         return sum;
     }
 
@@ -73,10 +87,11 @@ public class Graf {
         return sb.toString();
     }
 
-    // ---------------- a) + b) traversal ----------------
+    // ---------------- a) + b) BFS ----------------
 
     // the teacher's BFS (iterative, with a queue array)
     public List<Integer> bfsOrder(int start) {
+        checkNode(start);
         int[] viz = new int[n + 1];
         int[] coada = new int[n + 2];
         List<Integer> order = new ArrayList<>();
@@ -97,7 +112,32 @@ public class Graf {
         return order;
     }
 
-    // recursive DFS: visit v, then go deep into every unvisited neighbour
+    // recursive BFS: every call handles one whole level, then calls itself with the next level
+    private void bfsLevel(List<Integer> level, int[] viz, List<Integer> order) {
+        if (level.isEmpty()) return;          // no more nodes -> done
+        List<Integer> next = new ArrayList<>();
+        for (int v : level) {
+            order.add(v);
+            for (int i = 1; i <= n; i++) {
+                if (a[v][i] != 0 && viz[i] == 0) {
+                    viz[i] = 1;
+                    next.add(i);
+                }
+            }
+        }
+        bfsLevel(next, viz, order);
+    }
+
+    public List<Integer> bfsOrderRec(int start) {
+        checkNode(start);
+        int[] viz = new int[n + 1];
+        viz[start] = 1;
+        List<Integer> order = new ArrayList<>();
+        bfsLevel(List.of(start), viz, order);
+        return order;
+    }
+
+    // extra: recursive DFS (go deep into the first unvisited neighbour)
     private void dfsRec(int v, int[] viz, List<Integer> order) {
         viz[v] = 1;
         order.add(v);
@@ -107,32 +147,47 @@ public class Graf {
     }
 
     public List<Integer> dfsOrder(int start) {
+        checkNode(start);
         List<Integer> order = new ArrayList<>();
         dfsRec(start, new int[n + 1], order);
         return order;
     }
 
-    public void bfs(int start) {
+    private static void printOrder(List<Integer> order) {
         StringBuilder sb = new StringBuilder();
-        for (int v : bfsOrder(start)) sb.append(v).append(' ');
+        for (int v : order) sb.append(v).append(' ');
         System.out.println(sb);
     }
 
-    public void dfs(int start) {
-        StringBuilder sb = new StringBuilder();
-        for (int v : dfsOrder(start)) sb.append(v).append(' ');
-        System.out.println(sb);
+    public void bfs(int start)    { printOrder(bfsOrder(start)); }
+    public void bfsRec(int start) { printOrder(bfsOrderRec(start)); }
+    public void dfs(int start)    { printOrder(dfsOrder(start)); }
+
+    // ---------------- c) all paths (BFS) ----------------
+
+    private void resetPaths() {
+        pathCount = 0;
+        pathChecksum = 0;
+        minCost = maxCost = -1;
+        cheapest = new ArrayList<>();
+        priciest = new ArrayList<>();
     }
 
-    // ---------------- c) all paths ----------------
-
-    private void printPathWithCost(List<Integer> path) {
-        System.out.println(pathText(path) + "  (cost " + pathCost(path) + ")");
+    // one finished path: count it, add it to the checksum, print it if asked
+    private void foundPath(List<Integer> path, boolean print) {
+        pathCount++;
+        long h = 0;
+        for (int k = 0; k < path.size(); k++)
+            h = (h + (long) (k + 1) * path.get(k)) % MOD;
+        pathChecksum = (pathChecksum + (pathCount % MOD) * h) % MOD;
+        if (print) System.out.println(pathText(path) + "  (cost " + pathCost(path) + ")");
     }
 
-    // iterative: a queue of unfinished paths, returns how many paths there are
+    // iterative BFS: a queue of unfinished paths, returns how many paths there are
     public long allPathsIter(int from, int to, boolean print) {
-        long count = 0;
+        checkNode(from);
+        checkNode(to);
+        resetPaths();
         ArrayDeque<List<Integer>> q = new ArrayDeque<>();
         q.add(new ArrayList<>(List.of(from)));
         while (!q.isEmpty()) {
@@ -140,8 +195,7 @@ public class Graf {
             int last = path.get(path.size() - 1);
 
             if (last == to) {
-                count++;
-                if (print) printPathWithCost(path);
+                foundPath(path, print);
                 continue;
             }
 
@@ -153,39 +207,49 @@ public class Graf {
                 }
             }
         }
-        return count;
+        return pathCount;
     }
 
-    // recursive backtracking: extend the path by one node, go deeper, then undo
-    private long allPathsStep(int to, List<Integer> path, boolean[] onPath, boolean print) {
-        int last = path.get(path.size() - 1);
-        if (last == to) {
-            if (print) printPathWithCost(path);
-            return 1;
-        }
-        long count = 0;
-        for (int i = 1; i <= n; i++) {
-            if (a[last][i] != 0 && !onPath[i]) {
-                path.add(i); onPath[i] = true;
-                count += allPathsStep(to, path, onPath, print);
-                path.remove(path.size() - 1); onPath[i] = false;
+    // recursive BFS: every call handles all paths of one length, then calls itself
+    // with the paths that are one edge longer (same order as the queue version)
+    private void pathsLevel(List<List<Integer>> level, int to, boolean print) {
+        if (level.isEmpty()) return;
+        List<List<Integer>> next = new ArrayList<>();
+        for (List<Integer> path : level) {
+            int last = path.get(path.size() - 1);
+            if (last == to) {
+                foundPath(path, print);
+                continue;
+            }
+            for (int i = 1; i <= n; i++) {
+                if (a[last][i] != 0 && !path.contains(i)) {
+                    List<Integer> longer = new ArrayList<>(path);
+                    longer.add(i);
+                    next.add(longer);
+                }
             }
         }
-        return count;
+        pathsLevel(next, to, print);
     }
 
     public long allPathsRec(int from, int to, boolean print) {
-        boolean[] onPath = new boolean[n + 1];
-        onPath[from] = true;
-        return allPathsStep(to, new ArrayList<>(List.of(from)), onPath, print);
+        checkNode(from);
+        checkNode(to);
+        resetPaths();
+        pathsLevel(List.of(List.of(from)), to, print);
+        return pathCount;
     }
 
     public void allPaths(int from, int to) {
         allPathsIter(from, to, true);
     }
 
-    // ---------------- d) + e) cheapest and most expensive path ----------------
+    public long getPathChecksum() { return pathChecksum; }
 
+    // ---------------- d) + e) cheapest and most expensive path (BFS) ----------------
+
+    // strict < and > keep the path found FIRST when costs are equal;
+    // BFS finds shorter paths first, so ties go to fewer edges, then smaller node numbers
     private void checkPath(List<Integer> path) {
         pathCount++;
         int c = pathCost(path);
@@ -193,15 +257,10 @@ public class Graf {
         if (maxCost == -1 || c > maxCost) { maxCost = c; priciest = new ArrayList<>(path); }
     }
 
-    private void resetExtremes() {
-        pathCount = 0;
-        minCost = maxCost = -1;
-        cheapest = new ArrayList<>();
-        priciest = new ArrayList<>();
-    }
-
     public void findExtremesIter(int from, int to) {
-        resetExtremes();
+        checkNode(from);
+        checkNode(to);
+        resetPaths();
         ArrayDeque<List<Integer>> q = new ArrayDeque<>();
         q.add(new ArrayList<>(List.of(from)));
         while (!q.isEmpty()) {
@@ -223,26 +282,31 @@ public class Graf {
         }
     }
 
-    private void extremesStep(int to, List<Integer> path, boolean[] onPath) {
-        int last = path.get(path.size() - 1);
-        if (last == to) {
-            checkPath(path);
-            return;
-        }
-        for (int i = 1; i <= n; i++) {
-            if (a[last][i] != 0 && !onPath[i]) {
-                path.add(i); onPath[i] = true;
-                extremesStep(to, path, onPath);
-                path.remove(path.size() - 1); onPath[i] = false;
+    private void extremesLevel(List<List<Integer>> level, int to) {
+        if (level.isEmpty()) return;
+        List<List<Integer>> next = new ArrayList<>();
+        for (List<Integer> path : level) {
+            int last = path.get(path.size() - 1);
+            if (last == to) {
+                checkPath(path);
+                continue;
+            }
+            for (int i = 1; i <= n; i++) {
+                if (a[last][i] != 0 && !path.contains(i)) {
+                    List<Integer> longer = new ArrayList<>(path);
+                    longer.add(i);
+                    next.add(longer);
+                }
             }
         }
+        extremesLevel(next, to);
     }
 
     public void findExtremesRec(int from, int to) {
-        resetExtremes();
-        boolean[] onPath = new boolean[n + 1];
-        onPath[from] = true;
-        extremesStep(to, new ArrayList<>(List.of(from)), onPath);
+        checkNode(from);
+        checkNode(to);
+        resetPaths();
+        extremesLevel(List.of(List.of(from)), to);
     }
 
     public void printExtremes(int from, int to) {
@@ -262,43 +326,35 @@ public class Graf {
     public long getPathCount() { return pathCount; }
     public int getMinCost() { return minCost; }
     public int getMaxCost() { return maxCost; }
+    public List<Integer> getCheapest() { return cheapest; }
+    public List<Integer> getPriciest() { return priciest; }
 
     // ---------------- f) Graphviz ----------------
 
-    // prints a number like C++ cout does (6 significant digits, no trailing zeros)
-    private static String num(double x) {
-        if (x == 0) return "0";
-        return new BigDecimal(x).round(new MathContext(6)).stripTrailingZeros().toPlainString();
-    }
-
-    // Graphviz text, every node colored by its price: cheapest = green, priciest = red
-    public void printDot() {
-        int lo = price[1], hi = price[1];
-        for (int i = 2; i <= n; i++) {
-            lo = Math.min(lo, price[i]);
-            hi = Math.max(hi, price[i]);
-        }
-
+    // Graphviz text, every edge labeled with its cost
+    public void printDot(String name) {
         StringBuilder sb = new StringBuilder();
-        sb.append(directed ? "digraph G {\n" : "graph G {\n");
-        sb.append("  node [style=filled, fontcolor=black];\n");
-        for (int i = 1; i <= n; i++) {
-            double t = (hi == lo) ? 0.0 : (double) (price[i] - lo) / (hi - lo);  // 0 = cheapest, 1 = priciest
-            double hue = 0.33 * (1.0 - t);                                       // 0.33 = green ... 0 = red
-            sb.append("  ").append(i).append(" [label=\"").append(i).append("\\n$").append(price[i])
-              .append("\", fillcolor=\"").append(num(hue)).append(" 0.6 0.95\"];\n");
-        }
+        sb.append(directed ? "digraph " : "graph ").append(name).append(" {\n");
+        sb.append("  node [shape=circle, style=filled, fillcolor=\"#dce9f9\", color=gray40];\n");
+        sb.append("  edge [color=gray40, fontcolor=\"#b03030\"];\n");
+        for (int i = 1; i <= n; i++)        // every node, also the ones without edges
+            sb.append("  ").append(i).append(";\n");
         for (int i = 1; i <= n; i++)
             for (int j = 1; j <= n; j++) {
                 if (a[i][j] == 0) continue;
                 if (!directed && j < i) continue;   // don't print undirected edges twice
-                sb.append("  ").append(i).append(directed ? " -> " : " -- ").append(j).append(";\n");
+                sb.append("  ").append(i).append(directed ? " -> " : " -- ").append(j)
+                  .append(" [label=\"").append(a[i][j]).append("\"];\n");
             }
         sb.append("}");
         System.out.println(sb);
     }
 
-    // ---------------- g) graph coloring ----------------
+    public void printDot() {
+        printDot("G");
+    }
+
+    // ---------------- extra: graph coloring ----------------
 
     // can node get color c? (no neighbour may already have it)
     private boolean canUse(int node, int c) {
@@ -414,4 +470,6 @@ public class Graf {
 
     public int getMinColorCost() { return minColorCost; }
     public int getMaxColorCost() { return maxColorCost; }
+    public int[] getMinColoring() { return minColor; }
+    public int[] getMaxColoring() { return maxColor; }
 }
