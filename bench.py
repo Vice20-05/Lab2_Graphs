@@ -8,9 +8,11 @@ Examples (run from Lab2):
     ./bench.py --algos coloring --repeats 5
     ./bench.py --langs cpp java --modes rec --sizes 6 8 10 --density 50
     ./bench.py --no-build --no-charts
+    ./bench.py --types directed             # only directed graphs (default: both kinds)
 
 Output goes to results/<date_time>/: results.md (simple table + pictures of the graphs),
-raw.csv, summary.csv, one chart per algorithm and graphs/ (the small graphs, drawn).
+raw.csv, summary.csv, charts/<kind>/ (one chart per algorithm) and graphs/<kind>/
+(the small graphs, drawn); <kind> = undirected or directed.
 
     ./bench.py --table results/<date_time>    # only (re)make results.md for an earlier run
 """
@@ -49,7 +51,8 @@ def parse_args():
     p.add_argument("--sizes", nargs="+", type=int, help="graph sizes for every chosen algo (overrides config.py)")
     p.add_argument("--density", type=int, help="edge density %% 0..100 (overrides config.py)")
     p.add_argument("--seed", type=int, default=config.SEED)
-    p.add_argument("--directed", action="store_true", default=config.DIRECTED)
+    p.add_argument("--types", nargs="+", choices=["undirected", "directed"], default=config.GRAPH_TYPES,
+                   help="which kinds of graphs (default: both)")
     p.add_argument("--repeats", type=int, default=config.REPEATS)
     p.add_argument("--timeout", type=float, default=config.TIMEOUT_S, help="seconds per run")
     p.add_argument("--no-build", action="store_true", help="skip compiling C++ / Java")
@@ -88,16 +91,16 @@ def main():
         for lang in langs:
             build(lang)
 
-    cases = make_cases(args.algos, args.modes, args.seed, args.directed, args.sizes, args.density)
+    cases = make_cases(args.algos, args.modes, args.seed, args.types, args.sizes, args.density)
     total = len(cases) * len(langs) * args.repeats
     print(f"\n{len(cases)} cases x {len(langs)} languages x {args.repeats} repeats = {total} runs\n")
 
     measurements = []
-    given_up = set()   # (lang, algo, mode) that timed out -> bigger sizes are skipped
+    given_up = set()   # (lang, algo, mode, directed) that timed out -> bigger sizes are skipped
     done = 0
     for case in cases:              # sizes go from small to big
         for lang in langs:          # languages take turns, so they run under the same conditions
-            combo = (lang.name, case.algo, case.mode)
+            combo = (lang.name, case.algo, case.mode, case.directed)
             if combo in given_up:
                 done += args.repeats
                 continue
@@ -105,14 +108,15 @@ def main():
                 done += 1
                 m = run_once(lang, case, r, args.timeout)
                 measurements.append(m)
-                tag = f"[{done:>4}/{total}] {lang.label:<6} {case.algo:<9} {case.mode:<4} n={case.n:<5} #{r}"
+                kind = "dir" if case.directed else "und"
+                tag = f"[{done:>4}/{total}] {kind} {lang.label:<6} {case.algo:<9} {case.mode:<4} n={case.n:<5} #{r}"
                 if m.status == "ok":
                     print(f"{tag}  algo {m.algo_ms:>10.3f} ms  wall {m.wall_ms:>8.1f} ms  "
                           f"peak {m.max_rss_kb / 1024:>6.1f} MB  -> {m.answer}")
                 else:
                     print(f"{tag}  {m.status.upper()} {m.error}")
                 if m.status == "timeout":
-                    print(f"         {lang.label} {case.algo} {case.mode}: skipping bigger sizes")
+                    print(f"         {lang.label} {case.algo} {case.mode} ({kind}): skipping bigger sizes")
                     given_up.add(combo)
                     done += args.repeats - r
                     break
@@ -147,7 +151,7 @@ def main():
                 print(f"chart: {path}")
 
     if pictures:
-        print(f"graph pictures: {len(pictures)} in {out_dir / 'graphs'}")
+        print(f"graph pictures: {len(pictures)} in {out_dir / 'graphs'}/undirected + /directed")
     print(f"\nsimple table: {table_path}")
     print(f"results in {out_dir}")
     return 1 if problems else 0

@@ -7,6 +7,13 @@ from statistics import median
 
 from runner import Measurement
 
+KINDS = ["undirected", "directed"]
+
+
+def kind_name(directed: bool) -> str:
+    return "directed" if directed else "undirected"
+
+
 RAW_FIELDS = ["lang", "algo", "mode", "n", "density", "seed", "directed", "repeat",
               "status", "wall_ms", "algo_ms", "max_rss_kb", "answer", "error"]
 
@@ -53,7 +60,7 @@ def summarize(measurements: list[Measurement]) -> list[Summary]:
             max_rss_kb=max(m.max_rss_kb for m in ms),
             answer=ms[0].answer,
         ))
-    rows.sort(key=lambda r: (r.algo, r.n, r.lang, r.mode))
+    rows.sort(key=lambda r: (r.directed, r.algo, r.n, r.lang, r.mode))
     return rows
 
 
@@ -71,9 +78,9 @@ def print_summary(rows: list[Summary], labels: dict[str, str]) -> None:
     header = f"{'algo':<9} {'n':>5} {'lang':<7} {'mode':<4} {'algo ms':>11} {'wall ms':>10} {'peak MB':>8}  answer"
     current = None
     for r in rows:
-        if r.algo != current:
-            current = r.algo
-            print(f"\n{header}\n{'-' * len(header)}")
+        if (r.directed, r.algo) != current:
+            current = (r.directed, r.algo)
+            print(f"\n{kind_name(r.directed).upper()} graphs - {r.algo}\n{header}\n{'-' * len(header)}")
         print(f"{r.algo:<9} {r.n:>5} {labels[r.lang]:<7} {r.mode:<4} {r.algo_ms:>11.3f} "
               f"{r.wall_ms:>10.1f} {r.max_rss_kb / 1024:>8.1f}  {r.answer}")
 

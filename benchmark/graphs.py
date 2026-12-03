@@ -1,4 +1,4 @@
-"""Pictures of the graphs the benchmark used: results/<run>/graphs/<algo>_n<n>.png
+"""Pictures of the graphs the benchmark used: results/<run>/graphs/<undirected|directed>/<algo>_n<n>.png
 
 Only graphs with at most DRAW_MAX_N nodes are drawn (bigger ones are unreadable).
   traverse : the graph, BFS start node marked, every node labeled with its BFS level
@@ -15,7 +15,7 @@ import sys
 from pathlib import Path
 
 from config import ALGORITHMS, LAB_DIR
-from report import Summary
+from report import Summary, kind_name
 
 sys.path.append(str(LAB_DIR / "Python_version" / "source"))
 from generator import random_graph                      # noqa: E402  (same graph as every language)
@@ -91,7 +91,8 @@ def coloring_dot(g, title: str, low: list[int], high: list[int], low_cost: str, 
             c = col[v - 1]
             text = "black" if c == 1 else "white"   # black text only on White
             lines.append(f'    {prefix}{v} [label="{v}\\n{COLOR_NAME[c]}", fillcolor="{COLOR_FILL[c]}", fontcolor={text}];')
-        for x, y, _ in _edges(g):
+        pairs = {(min(x, y), max(x, y)) for x, y, _ in _edges(g)}   # coloring ignores direction
+        for x, y in sorted(pairs):
             lines.append(f"    {prefix}{x} -- {prefix}{y};")
         lines.append("  }")
     lines.append("}")
@@ -137,27 +138,28 @@ def make_dot(row: Summary) -> str | None:
 
 
 def draw_graphs(rows: list[Summary], out_dir: Path, max_n: int) -> list[Path]:
-    """Draw every benchmark graph with n <= max_n into out_dir/graphs/. Returns the PNG files."""
+    """Draw every benchmark graph with n <= max_n into out_dir/graphs/<kind>/. Returns the PNG files."""
     if not shutil.which("dot"):
         print("Graphviz (dot) not found -> no graph pictures")
         return []
     cases = {}
-    for r in rows:   # one picture per (algo, n); every language had the same answer
+    for r in rows:   # one picture per (kind, algo, n); every language had the same answer
         if r.n <= max_n and r.seed >= 0:
-            key = (r.algo, r.n)
+            key = (r.directed, r.algo, r.n)
             if key not in cases or r.lang == "cpp":
                 cases[key] = r
     if not cases:
         return []
 
-    folder = out_dir / "graphs"
-    folder.mkdir(exist_ok=True)
     order = list(ALGORITHMS)
     written = []
-    for (algo, n), row in sorted(cases.items(), key=lambda kv: (order.index(kv[0][0]) if kv[0][0] in order else 99, kv[0][1])):
+    for (directed, algo, n), row in sorted(cases.items(), key=lambda kv: (
+            kv[0][0], order.index(kv[0][1]) if kv[0][1] in order else 99, kv[0][2])):
         dot = make_dot(row)
         if dot is None:
             continue
+        folder = out_dir / "graphs" / kind_name(directed)
+        folder.mkdir(parents=True, exist_ok=True)
         png = folder / f"{algo}_n{n}.png"
         engine = "dot" if algo == "coloring" else "neato"
         subprocess.run([engine, "-Tpng", "-Gdpi=110", "-o", str(png)], input=dot, text=True, check=True)

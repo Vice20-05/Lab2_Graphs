@@ -24,13 +24,15 @@ class Case:
         return (self.algo, self.n, self.density, self.seed, self.directed)
 
 
-def make_cases(algos, modes, seed, directed, sizes=None, density=None) -> list[Case]:
-    """Every combination of algorithm x size x mode. sizes / density override config.py."""
+def make_cases(algos, modes, seed, types, sizes=None, density=None) -> list[Case]:
+    """Every combination of graph type x algorithm x size x mode.
+    types = ["undirected", "directed"] (or one of them); sizes / density override config.py."""
     cases = []
-    for algo in algos:
-        settings = ALGORITHMS[algo]
-        for n in (sizes or settings["sizes"]):
-            for mode in modes:
-                d = settings["density"] if density is None else density
-                cases.append(Case(algo, mode, n, d, seed, directed))
+    for kind in types:
+        for algo in algos:
+            settings = ALGORITHMS[algo]
+            for n in (sizes or settings["sizes"]):
+                for mode in modes:
+                    d = settings["density"] if density is None else density
+                    cases.append(Case(algo, mode, n, d, seed, kind == "directed"))
     return cases

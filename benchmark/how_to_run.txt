@@ -36,15 +36,18 @@ benchmark/.venv/bin/pip install -r benchmark/requirements.txt
 
 ./bench.py
     -> builds C++ and Java, then runs every algorithm (traverse, paths, extremes, coloring)
-       in iter and rec mode, in all 3 languages, 3 times each
-       output: results/<date_time>/results.md   SIMPLE TABLE: algorithm time, iter / rec per language, fastest
-                                                + the pictures of the graphs
-               results/<date_time>/graphs/      the graphs that were used (only the small ones, n <= 20):
-                                                paths: start/end in yellow, extremes: cheapest path green +
-                                                most expensive red, coloring: both colorings, traverse: BFS levels
-               results/<date_time>/raw.csv      every single run
-               results/<date_time>/summary.csv  median per language/algo/mode/size
-               results/<date_time>/<algo>.png   one chart per algorithm
+       on UNDIRECTED and on DIRECTED graphs, in iter and rec mode, in all 3 languages, 3 times each
+       output, in results/<date_time>/:
+         results.md                SIMPLE TABLE: one table for undirected, one for directed graphs
+                                   (algorithm time, iter / rec per language, fastest) + the graph pictures
+         graphs/undirected/        the undirected graphs that were used (only the small ones, n <= 20)
+         graphs/directed/          the directed graphs that were used (with arrows)
+                                   paths: start/end in yellow, extremes: cheapest path green +
+                                   most expensive red, coloring: both colorings, traverse: BFS levels
+         charts/undirected/        one chart per algorithm (time + memory vs. size)
+         charts/directed/          the same for the directed graphs
+         raw.csv                   every single run
+         summary.csv               median per language/algo/mode/size (+ directed 0/1)
 
 
 
@@ -68,8 +71,11 @@ benchmark/.venv/bin/pip install -r benchmark/requirements.txt
 ./bench.py --repeats 5 --seed 7
     -> run each case 5 times, on a different random graph
 
-./bench.py --directed
-    -> directed graphs
+./bench.py --types directed
+    -> only directed graphs (default: both undirected and directed)
+
+./bench.py --types undirected
+    -> only undirected graphs
 
 ./bench.py --timeout 10
     -> kill a run after 10 s (bigger sizes of that combo are then skipped)

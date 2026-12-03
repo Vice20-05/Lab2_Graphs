@@ -12,7 +12,7 @@ MODES = ["iter", "rec"]   # iterative / recursive
 REPEATS = 3               # how many times each (language, algo, mode, n) is run
 TIMEOUT_S = 30.0          # a run taking longer is killed; bigger sizes for that combo are skipped
 SEED = 42                 # same seed -> same random graph in every language
-DIRECTED = False
+GRAPH_TYPES = ["undirected", "directed"]   # every run benchmarks both kinds of graphs
 DRAW_MAX_N = 20           # graphs with at most this many nodes get a picture in results/<run>/graphs/
 
 # Per algorithm: the graph sizes (number of nodes) to test and the edge density (%).

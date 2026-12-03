@@ -11,7 +11,7 @@ import matplotlib.pyplot as plt
 from matplotlib.lines import Line2D
 
 from languages import Language
-from report import Summary
+from report import KINDS, Summary, kind_name
 
 MODE_STYLE = {
     "iter": {"linestyle": "-", "marker": "o", "label": "iterative"},
@@ -81,9 +81,16 @@ def plot_algo(rows: list[Summary], algo: str, langs: list[Language], out: Path) 
 
 
 def plot_all(rows: list[Summary], algos: list[str], langs: list[Language], out_dir: Path) -> list[Path]:
+    """charts/undirected/<algo>.png and charts/directed/<algo>.png"""
     written = []
-    for algo in algos:
-        out = out_dir / f"{algo}.png"
-        if plot_algo(rows, algo, langs, out):
-            written.append(out)
+    for kind in KINDS:
+        mine = [r for r in rows if kind_name(r.directed) == kind]
+        if not mine:
+            continue
+        folder = out_dir / "charts" / kind
+        folder.mkdir(parents=True, exist_ok=True)
+        for algo in algos:
+            out = folder / f"{algo}.png"
+            if plot_algo(mine, algo, langs, out):
+                written.append(out)
     return written

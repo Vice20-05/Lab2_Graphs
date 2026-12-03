@@ -213,8 +213,8 @@ The `answer` is built so that it only matches if the results really are the same
 ./bench.py
 ```
 
-This builds C++ and Java, then runs every algorithm in both modes, in all 3 languages,
-3 times each. Languages take turns on every case, so they all run under the same conditions.
+This builds C++ and Java, then runs every algorithm on **undirected and directed** random
+graphs, in both modes, in all 3 languages, 3 times each. Languages take turns on every case, so they all run under the same conditions.
 It starts the Python from `benchmark/.venv` by itself (that one has matplotlib for the charts).
 
 **What gets measured**
@@ -233,18 +233,18 @@ mismatches.
 
 | File | |
 |---|---|
-| `results.md` | simple table: graph type + seed, algorithm time `iter / rec` per language, fastest, + the graph pictures |
-| `graphs/<algo>_n<n>.png` | the graphs that were used (only small ones, `n ≤ 20`): costs on the edges; cheapest path green and most expensive red; both colorings; BFS levels |
+| `results.md` | simple tables, one for **undirected** and one for **directed** graphs: algorithm time `iter / rec` per language, fastest; then the graph pictures |
+| `graphs/undirected/`, `graphs/directed/` | the graphs that were used (only small ones, `n ≤ 20`): costs on the edges; cheapest path green and most expensive red; both colorings; BFS levels |
+| `charts/undirected/`, `charts/directed/` | one chart per algorithm: algorithm time, process time and memory vs. size |
 | `summary.csv` | median per language / algorithm / mode / size (+ density, seed, directed) |
 | `raw.csv` | every single run |
-| `<algo>.png` | chart: algorithm time, process time and memory vs. size |
 
 **Useful options**
 
 ```bash
 ./bench.py --algos extremes                          # one algorithm
 ./bench.py --langs cpp java --modes rec              # some languages / modes
-./bench.py --directed                                # directed graphs
+./bench.py --types directed                          # only directed graphs (default: both)
 ./bench.py --algos paths --sizes 8 10 12 --density 50
 ./bench.py --repeats 5 --seed 7
 ./bench.py --timeout 10                              # slow runs are killed, bigger sizes skipped
