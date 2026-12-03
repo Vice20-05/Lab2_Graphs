@@ -9,8 +9,8 @@ Examples (run from Lab2):
     ./bench.py --langs cpp java --modes rec --sizes 6 8 10 --density 50
     ./bench.py --no-build --no-charts
 
-Output goes to results/<date_time>/: results.md (simple table), raw.csv, summary.csv
-and one PNG per algorithm.
+Output goes to results/<date_time>/: results.md (simple table + pictures of the graphs),
+raw.csv, summary.csv, one chart per algorithm and graphs/ (the small graphs, drawn).
 
     ./bench.py --table results/<date_time>    # only (re)make results.md for an earlier run
 """
@@ -38,6 +38,7 @@ from languages import LANGUAGES
 from report import check_answers, print_summary, summarize, write_raw_csv, write_summary_csv
 from runner import build, build_measure, run_once
 from table import load_summary, write_table
+from graphs import draw_graphs
 
 
 def parse_args():
@@ -53,18 +54,24 @@ def parse_args():
     p.add_argument("--timeout", type=float, default=config.TIMEOUT_S, help="seconds per run")
     p.add_argument("--no-build", action="store_true", help="skip compiling C++ / Java")
     p.add_argument("--no-charts", action="store_true", help="only write the CSV files")
+    p.add_argument("--no-graphs", action="store_true", help="don't draw the graphs into results/<run>/graphs/")
+    p.add_argument("--draw-max", type=int, default=config.DRAW_MAX_N, metavar="N",
+                   help="only draw graphs with at most N nodes (default %(default)s)")
     p.add_argument("--table", metavar="RUN_DIR",
                    help="don't benchmark, only (re)make results.md for an earlier run, e.g. results/2026-12-03_13-20-53")
     return p.parse_args()
 
 
-def table_only(run_dir: Path) -> int:
-    """--table: make results.md from the summary.csv of an earlier run."""
+def table_only(run_dir: Path, args) -> int:
+    """--table: make results.md (+ the graph pictures) from the summary.csv of an earlier run."""
     summary = run_dir / "summary.csv"
     if not summary.exists():
         print(f"no summary.csv in {run_dir}")
         return 1
-    out = write_table(load_summary(summary), run_dir)
+    rows = load_summary(summary)
+    if not args.no_graphs:
+        draw_graphs(rows, run_dir, args.draw_max)
+    out = write_table(rows, run_dir)
     print(out.read_text())
     print(f"written to {out}")
     return 0
@@ -73,7 +80,7 @@ def table_only(run_dir: Path) -> int:
 def main():
     args = parse_args()
     if args.table:
-        return table_only(Path(args.table))
+        return table_only(Path(args.table), args)
     langs = [LANGUAGES[name] for name in args.langs]
 
     build_measure(force=not args.no_build)   # memory-measuring helper (measure.c)
@@ -120,6 +127,7 @@ def main():
     rows = summarize(measurements)
     write_raw_csv(measurements, out_dir / "raw.csv")
     write_summary_csv(rows, out_dir / "summary.csv")
+    pictures = [] if args.no_graphs else draw_graphs(rows, out_dir, args.draw_max)
     table_path = write_table(rows, out_dir)
 
     print_summary(rows, {l.name: l.label for l in langs})
@@ -138,6 +146,8 @@ def main():
             for path in plot_all(rows, args.algos, langs, out_dir):
                 print(f"chart: {path}")
 
+    if pictures:
+        print(f"graph pictures: {len(pictures)} in {out_dir / 'graphs'}")
     print(f"\nsimple table: {table_path}")
     print(f"results in {out_dir}")
     return 1 if problems else 0

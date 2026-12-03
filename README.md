@@ -233,7 +233,8 @@ mismatches.
 
 | File | |
 |---|---|
-| `results.md` | simple table: graph type + seed, algorithm time `iter / rec` per language, fastest |
+| `results.md` | simple table: graph type + seed, algorithm time `iter / rec` per language, fastest, + the graph pictures |
+| `graphs/<algo>_n<n>.png` | the graphs that were used (only small ones, `n ≤ 20`): costs on the edges; cheapest path green and most expensive red; both colorings; BFS levels |
 | `summary.csv` | median per language / algorithm / mode / size (+ density, seed, directed) |
 | `raw.csv` | every single run |
 | `<algo>.png` | chart: algorithm time, process time and memory vs. size |
@@ -248,7 +249,8 @@ mismatches.
 ./bench.py --repeats 5 --seed 7
 ./bench.py --timeout 10                              # slow runs are killed, bigger sizes skipped
 ./bench.py --no-build --no-charts
-./bench.py --table results/2026-12-03_14-32-58       # only remake results.md of an old run
+./bench.py --draw-max 30 / --no-graphs              # bigger graph pictures / none
+./bench.py --table results/2026-12-03_14-32-58       # only remake results.md (+ pictures) of an old run
 ./bench.py --help
 ```
 
@@ -319,6 +321,7 @@ Peak memory for all paths at `n = 16` (129 550 paths):
 | add an algorithm | add it to the `bench` file of every language, then to `ALGORITHMS` in `benchmark/config.py` |
 | change the charts | `benchmark/charts.py` |
 | change the simple table | `benchmark/table.py` |
+| change the graph pictures in the results | `benchmark/graphs.py` (size limit: `DRAW_MAX_N` in `config.py`) |
 | change the CSV files / terminal table / answer check | `benchmark/report.py` |
 | change how runs are started or measured | `benchmark/runner.py` |
 

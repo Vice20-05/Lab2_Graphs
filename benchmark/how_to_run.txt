@@ -18,6 +18,7 @@ The pieces bench.py uses live in benchmark/ (each one does one job, change only 
     report.py     - CSV files, terminal table, checks that every language gives the same answer
     charts.py     - the PNG charts (matplotlib)
     table.py      - the simple table: results.md
+    graphs.py     - pictures of the small graphs the benchmark used (results/<run>/graphs/)
 
 
 
@@ -37,6 +38,10 @@ benchmark/.venv/bin/pip install -r benchmark/requirements.txt
     -> builds C++ and Java, then runs every algorithm (traverse, paths, extremes, coloring)
        in iter and rec mode, in all 3 languages, 3 times each
        output: results/<date_time>/results.md   SIMPLE TABLE: algorithm time, iter / rec per language, fastest
+                                                + the pictures of the graphs
+               results/<date_time>/graphs/      the graphs that were used (only the small ones, n <= 20):
+                                                paths: start/end in yellow, extremes: cheapest path green +
+                                                most expensive red, coloring: both colorings, traverse: BFS levels
                results/<date_time>/raw.csv      every single run
                results/<date_time>/summary.csv  median per language/algo/mode/size
                results/<date_time>/<algo>.png   one chart per algorithm
@@ -72,8 +77,14 @@ benchmark/.venv/bin/pip install -r benchmark/requirements.txt
 ./bench.py --no-build --no-charts
     -> don't recompile, no charts (CSV files + results.md + terminal table)
 
-./bench.py --table results/2026-12-03_13-20-53
-    -> runs NOTHING, only (re)makes results.md for that earlier run and prints it
+./bench.py --draw-max 30
+    -> also draw graphs with up to 30 nodes (default 20, see DRAW_MAX_N in config.py)
+
+./bench.py --no-graphs
+    -> no graph pictures
+
+./bench.py --table results/2026-12-03_14-32-58
+    -> runs NOTHING, only (re)makes results.md + the graph pictures for that earlier run and prints it
 
 
 

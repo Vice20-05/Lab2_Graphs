@@ -92,7 +92,32 @@ def make_markdown(rows: list[Summary], title: str) -> str:
     return "\n".join(lines)
 
 
+def graphs_section(out_dir: Path, algos: list[str]) -> list[str]:
+    """Markdown that shows the pictures in out_dir/graphs/ (made by graphs.py)."""
+    folder = out_dir / "graphs"
+    pngs = sorted(folder.glob("*.png")) if folder.exists() else []
+    lines = ["", "## Graphs", ""]
+    if not pngs:
+        return lines + ["No pictures (only graphs with few nodes are drawn, see `DRAW_MAX_N` in config.py).", ""]
+    lines += [
+        "The random graphs used above (only the small ones are drawn). Edge labels = costs,",
+        "yellow = start / end node, green = cheapest path, red = most expensive path.",
+        "",
+    ]
+    for algo in algos:
+        mine = sorted((p for p in pngs if p.stem.startswith(algo + "_n")), key=lambda p: int(p.stem.split("_n")[1]))
+        if not mine:
+            lines += [f"### {algo}", "", f"Not drawn: its graphs are bigger than `DRAW_MAX_N` nodes.", ""]
+            continue
+        lines += [f"### {algo}", ""]
+        for p in mine:
+            lines += [f"**n = {p.stem.split('_n')[1]}**", "", f"![{p.stem}](graphs/{p.name})", ""]
+    return lines
+
+
 def write_table(rows: list[Summary], out_dir: Path) -> Path:
+    order = list(ALGORITHMS)
+    algos = sorted({r.algo for r in rows}, key=lambda a: order.index(a) if a in order else len(order))
     out = out_dir / "results.md"
-    out.write_text(make_markdown(rows, out_dir.name))
+    out.write_text(make_markdown(rows, out_dir.name) + "\n".join(graphs_section(out_dir, algos)))
     return out
